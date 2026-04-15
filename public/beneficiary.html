@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Subsidy Status — SubsidyShield</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<div class="gov-strip">
+  <span>🇮🇳 &nbsp;Government of India — SubsidyShield Verification Portal</span>
+  <span id="dateStrip"></span>
+</div>
+
+<div class="gov-header">
+  <div class="header-left">
+    <div class="header-emblem">🏛️</div>
+    <div class="header-titles">
+      <h1>SubsidyShield — Secure Distribution Portal</h1>
+      <p>Ministry of Finance &amp; Public Distribution · Cryptography &amp; System Security</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-user">
+      <strong id="headerName">Beneficiary</strong>
+      <span class="role-badge role-beneficiary">Beneficiary</span>
+    </div>
+    <button class="btn-logout" onclick="logout()">⎋ Logout</button>
+  </div>
+</div>
+
+<div class="gov-nav">
+  <div class="nav-item active">📄 My Subsidy Status</div>
+</div>
+
+<div class="page-wrap">
+
+  <div class="page-title">
+    <h2>My Subsidy Records</h2>
+    <p>View your subsidy status · Verify digital signatures · Check data integrity</p>
+  </div>
+
+  <!-- Info box -->
+  <div style="background:#f0f4fa;border:1px solid #d0d7e3;border-radius:10px;padding:18px 22px;margin-bottom:24px;display:flex;gap:16px;align-items:flex-start">
+    <div style="font-size:28px;flex-shrink:0">🔒</div>
+    <div>
+      <div style="font-weight:700;color:var(--navy);margin-bottom:4px;font-size:14.5px">Your Data is Cryptographically Protected</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.7">
+        Your Aadhaar and bank details are stored with <strong>AES-256 encryption</strong>.
+        Every record has a <strong>SHA-256 hash</strong> — any tampering is detected instantly.
+        Officer approvals are protected by <strong>RSA digital signatures</strong> — verifiable and permanent.
+      </div>
+    </div>
+  </div>
+
+  <!-- Records -->
+  <div id="recordsContainer">
+    <div style="text-align:center;padding:60px;color:var(--muted)">Loading your records...</div>
+  </div>
+
+</div>
+
+<!-- Verify Modal -->
+<div class="modal-overlay" id="verifyModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>🔍 Cryptographic Verification Report</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="verifyContent"></div>
+  </div>
+</div>
+
+<script>
+  const API   = 'http://localhost:5000/api';
+  const token = localStorage.getItem('token');
+  const role  = localStorage.getItem('role');
+  const name  = localStorage.getItem('name');
+  if (!token || role !== 'beneficiary') location.href = 'index.html';
+
+  document.getElementById('headerName').textContent = name || 'Beneficiary';
+  document.getElementById('dateStrip').textContent  = new Date().toDateString();
+
+  function logout() { localStorage.clear(); location.href = 'index.html'; }
+
+  async function loadRecords() {
+    try {
+      const res     = await fetch(`${API}/records`, { headers: { Authorization: `Bearer ${token}` } });
+      const records = await res.json();
+
+      const mine = records.filter(r =>
+        r.beneficiaryName.toLowerCase().includes(name.toLowerCase())
+      );
+
+      if (mine.length === 0) {
+        document.getElementById('recordsContainer').innerHTML = `
+          <div style="text-align:center;padding:60px;background:#fff;border-radius:12px;box-shadow:var(--shadow)">
+            <div style="font-size:48px;margin-bottom:16px">📭</div>
+            <div style="font-size:18px;font-weight:700;color:var(--navy);margin-bottom:8px">No Records Found</div>
+            <div style="color:var(--muted);font-size:14px">No subsidy records have been added for your name yet.<br/>Please contact the Admin office.</div>
+          </div>`;
+        return;
+      }
+
+      let html = '';
+      mine.forEach(r => {
+        const isApproved = r.status === 'approved';
+        const isTampered = r.tampered;
+        const cardClass  = isTampered ? 'tampered' : isApproved ? 'approved' : 'pending';
+
+        html += `
+          <div class="status-card ${cardClass}">
+            <div class="sc-top">
+              <div>
+                <div class="sc-name">${r.beneficiaryName}</div>
+                <div style="font-size:13px;color:var(--muted);margin-top:4px">${r.subsidyType}</div>
+              </div>
+              <div style="text-align:right">
+                <div class="sc-amount">₹${r.subsidyAmount}</div>
+                <div style="margin-top:6px">
+                  ${isTampered
+                    ? '<span class="badge badge-tampered">⚠️ DATA TAMPERED</span>'
+                    : isApproved
+                      ? '<span class="badge badge-approved">✅ Approved & Signed</span>'
+                      : '<span class="badge badge-pending">⏳ Pending Approval</span>'
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="sc-grid">
+              <div class="sc-field">
+                <div class="label">Signed By</div>
+                <div class="value">${r.signedBy || 'Not yet signed'}</div>
+              </div>
+              <div class="sc-field">
+                <div class="label">Signed At</div>
+                <div class="value">${r.signedAt ? new Date(r.signedAt).toLocaleDateString('en-IN') : '—'}</div>
+              </div>
+              <div class="sc-field">
+                <div class="label">Data Integrity</div>
+                <div class="value" style="color:${isTampered?'var(--danger)':'var(--green)'}">
+                  ${isTampered ? '❌ Compromised' : '✅ Verified'}
+                </div>
+              </div>
+              <div class="sc-field">
+                <div class="label">SHA-256 Hash</div>
+                <div class="value" style="font-family:monospace;font-size:11px;color:var(--muted)">${r.hash ? r.hash.substring(0,20) + '...' : '—'}</div>
+              </div>
+              <div class="sc-field">
+                <div class="label">RSA Signature</div>
+                <div class="value" style="color:${isApproved?'var(--green)':'var(--muted)'}">
+                  ${isApproved ? '✅ Valid' : '⏳ Pending'}
+                </div>
+              </div>
+              <div class="sc-field">
+                <div class="label">Added On</div>
+                <div class="value">${new Date(r.createdAt).toLocaleDateString('en-IN')}</div>
+              </div>
+            </div>
+
+            <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn btn-primary" style="font-size:13px;padding:8px 18px" onclick="verifyRecord('${r._id}')">
+                🔍 Full Verification Report
+              </button>
+              <button class="btn btn-primary" style="font-size:13px;padding:8px 18px;background:#1a4ed4" onclick="downloadReport('${r._id}')">
+                📄 Download PDF Report
+              </button>
+            </div>
+          </div>
+        `;
+      });
+
+      document.getElementById('recordsContainer').innerHTML = html;
+    } catch {
+      document.getElementById('recordsContainer').innerHTML =
+        '<div style="text-align:center;padding:40px;color:var(--danger)">❌ Error loading records. Check server.</div>';
+    }
+  }
+
+  async function verifyRecord(id) {
+    document.getElementById('verifyContent').innerHTML = '<p style="text-align:center;padding:20px;color:var(--muted)">Verifying...</p>';
+    document.getElementById('verifyModal').classList.add('open');
+    try {
+      const res = await fetch(`${API}/verify/${id}`);
+      const d   = await res.json();
+      const ok  = d.hashIntegrity.includes('✅');
+
+      document.getElementById('verifyContent').innerHTML = `
+        <div style="background:${ok?'#e6f4ea':'#fdecea'};border-radius:8px;padding:14px 18px;margin-bottom:18px;border:1px solid ${ok?'#a8d5a2':'#f5a9a2'}">
+          <div style="font-size:15px;font-weight:700;color:${ok?'#138808':'#c0392b'}">${ok ? '✅ Your Record is VERIFIED & INTACT' : '❌ WARNING: TAMPER DETECTED'}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px">${ok ? 'Your subsidy data has not been modified' : 'Your record data has been altered — contact admin!'}</div>
+        </div>
+        <div class="verify-row"><span class="vkey">Your Name</span><span class="vval"><strong>${d.beneficiaryName}</strong></span></div>
+        <div class="verify-row"><span class="vkey">Subsidy Amount</span><span class="vval"><strong style="color:var(--saffron);font-size:18px">₹${d.subsidyAmount}</strong></span></div>
+        <div class="verify-row"><span class="vkey">Subsidy Type</span><span class="vval">${d.subsidyType}</span></div>
+        <div class="verify-row"><span class="vkey">Approval Status</span><span class="vval"><span class="badge ${d.status==='approved'?'badge-approved':'badge-pending'}">${d.status}</span></span></div>
+        <div class="verify-row"><span class="vkey">Approved By</span><span class="vval"><strong>${d.signedBy}</strong></span></div>
+        <div class="verify-row"><span class="vkey">Approval Date</span><span class="vval">${d.signedAt ? new Date(d.signedAt).toLocaleString('en-IN') : 'Not yet approved'}</span></div>
+        <div class="verify-row"><span class="vkey">Data Integrity</span><span class="vval">${d.hashIntegrity}</span></div>
+        <div class="verify-row"><span class="vkey">Officer Signature</span><span class="vval">${d.signatureValid}</span></div>
+        <div style="margin-top:16px">
+          <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px">Your Record's SHA-256 Fingerprint</div>
+          <div class="hash-box">${d.storedHash || '—'}</div>
+        </div>
+        <div style="margin-top:12px;font-size:12px;color:var(--muted);background:#f4f6f9;padding:12px;border-radius:7px">
+          💡 <strong>What this means:</strong> The SHA-256 hash above is a unique fingerprint of your record.
+          If even one digit of your subsidy amount was changed, this fingerprint would be completely different — proving tampering instantly.
+        </div>
+        <div style="margin-top:16px;text-align:center">
+          <button class="btn btn-primary" style="background:#1a4ed4" onclick="closeModal();downloadReport('${id}')">📄 Download PDF Report</button>
+        </div>
+      `;
+    } catch {
+      document.getElementById('verifyContent').innerHTML = '<p style="color:var(--danger)">Error fetching data.</p>';
+    }
+  }
+
+  // ── Download PDF Report ──────────────────────────────────
+  async function downloadReport(id) {
+    try {
+      const res = await fetch(`${API}/verify/${id}`);
+      const d   = await res.json();
+      const ok  = d.hashIntegrity.includes('✅');
+
+      const html = `
+        <!DOCTYPE html><html><head>
+        <meta charset="UTF-8"/>
+        <style>
+          body { font-family: Arial, sans-serif; max-width: 700px; margin: 40px auto; color: #1a2540; font-size: 14px; }
+          .header { background: #0a2342; color: white; padding: 24px 28px; border-radius: 8px; margin-bottom: 24px; border-bottom: 4px solid #FF6B00; }
+          .header h1 { font-size: 20px; margin-bottom: 4px; }
+          .header p  { font-size: 12px; opacity: 0.7; margin-top: 4px; }
+          .status-box { padding: 14px 18px; border-radius: 8px; margin-bottom: 20px; font-weight: 700; font-size: 15px; }
+          .ok  { background: #e6f4ea; color: #138808; border: 1px solid #a8d5a2; }
+          .bad { background: #fdecea; color: #c0392b; border: 1px solid #f5a9a2; }
+          .row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #edf0f5; }
+          .key { font-size: 11px; font-weight: 700; color: #5a6a85; text-transform: uppercase; letter-spacing: 0.6px; }
+          .val { font-size: 13px; font-weight: 500; text-align: right; }
+          .hash { background: #f0f4fa; border: 1px solid #d0d7e3; border-radius: 6px; padding: 10px 12px; font-family: monospace; font-size: 11px; word-break: break-all; margin-top: 12px; line-height: 1.6; }
+          .footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #edf0f5; font-size: 11px; color: #5a6a85; text-align: center; }
+        </style>
+        </head><body>
+        <div class="header">
+          <h1>🏛️ SubsidyShield — Cryptographic Verification Report</h1>
+          <p>Government of India · Ministry of Finance &amp; Public Distribution</p>
+          <p>Generated: ${new Date().toLocaleString('en-IN')}</p>
+        </div>
+        <div class="status-box ${ok ? 'ok' : 'bad'}">${ok ? '✅ RECORD INTEGRITY VERIFIED — Data is intact' : '❌ TAMPER DETECTED — Hash mismatch found'}</div>
+        <div class="row"><span class="key">Beneficiary Name</span><span class="val">${d.beneficiaryName}</span></div>
+        <div class="row"><span class="key">Subsidy Amount</span><span class="val">₹${d.subsidyAmount}</span></div>
+        <div class="row"><span class="key">Subsidy Type</span><span class="val">${d.subsidyType}</span></div>
+        <div class="row"><span class="key">Record Status</span><span class="val">${d.status.toUpperCase()}</span></div>
+        <div class="row"><span class="key">Signed By (Officer)</span><span class="val">${d.signedBy}</span></div>
+        <div class="row"><span class="key">Signed At</span><span class="val">${d.signedAt ? new Date(d.signedAt).toLocaleString('en-IN') : 'Not yet signed'}</span></div>
+        <div class="row"><span class="key">Hash Integrity</span><span class="val">${d.hashIntegrity}</span></div>
+        <div class="row"><span class="key">RSA Signature</span><span class="val">${d.signatureValid}</span></div>
+        <div class="row"><span class="key">Record ID</span><span class="val" style="font-family:monospace;font-size:11px">${d.recordId}</span></div>
+        <div style="margin-top:16px">
+          <div class="key" style="margin-bottom:6px">SHA-256 Hash (stored fingerprint)</div>
+          <div class="hash">${d.storedHash}</div>
+        </div>
+        <div class="footer">
+          This report was generated by SubsidyShield Cryptographic Verification System<br/>
+          Secured with SHA-256 · AES-256 · RSA-2048 · JWT Authentication
+        </div>
+        </body></html>
+      `;
+
+      const w = window.open('', '_blank');
+      w.document.write(html);
+      w.document.close();
+      setTimeout(() => w.print(), 500);
+    } catch {
+      alert('Error generating report. Please try again.');
+    }
+  }
+
+  function closeModal() { document.getElementById('verifyModal').classList.remove('open'); }
+  document.getElementById('verifyModal').addEventListener('click', function(e) { if (e.target === this) closeModal(); });
+
+  loadRecords();
+</script>
+</body>
+</html>

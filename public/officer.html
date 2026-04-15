@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Officer Dashboard — SubsidyShield</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<div class="gov-strip">
+  <span>🇮🇳 &nbsp;Government of India — SubsidyShield Verification Portal</span>
+  <span id="dateStrip"></span>
+</div>
+
+<div class="gov-header">
+  <div class="header-left">
+    <div class="header-emblem">🏛️</div>
+    <div class="header-titles">
+      <h1>SubsidyShield — Secure Distribution Portal</h1>
+      <p>Ministry of Finance &amp; Public Distribution · Cryptography &amp; System Security</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-user">
+      <strong id="headerName">Officer</strong>
+      <span class="role-badge role-officer">Verification Officer</span>
+    </div>
+    <button class="btn-logout" onclick="logout()">⎋ Logout</button>
+  </div>
+</div>
+
+<div class="gov-nav">
+  <div class="nav-item active">✍️ Sign Records</div>
+  <div class="nav-item" onclick="loadRecords()">🔄 Refresh</div>
+</div>
+
+<div class="page-wrap">
+
+  <div class="page-title">
+    <h2>Verification Officer Dashboard</h2>
+    <p>Review pending subsidy records · Sign with your RSA private key · Ensure non-repudiation</p>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-number" id="totalCount">—</div>
+      <div class="stat-label">Total Records</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-number" id="pendingCount">—</div>
+      <div class="stat-label">Awaiting Signature</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-number" id="approvedCount">—</div>
+      <div class="stat-label">Signed by You</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-number" id="tamperedCount">—</div>
+      <div class="stat-label">⚠️ Tampered</div>
+    </div>
+  </div>
+
+  <!-- How signing works info box -->
+  <div style="background:#f0f4fa;border:1px solid #d0d7e3;border-radius:10px;padding:18px 22px;margin-bottom:24px;display:flex;gap:16px;align-items:flex-start">
+    <div style="font-size:28px;flex-shrink:0">🔑</div>
+    <div>
+      <div style="font-weight:700;color:var(--navy);margin-bottom:4px;font-size:14.5px">How Digital Signing Works</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.7">
+        When you click <strong>Sign Record</strong>, the system uses your <strong>RSA-2048 private key</strong> to digitally sign the SHA-256 hash of the record.
+        This signature is stored permanently. Anyone can verify it using your <strong>public key</strong> — proving you approved it and it was never changed after signing.
+        This guarantees <strong>Non-Repudiation</strong> — you cannot deny signing a record.
+      </div>
+    </div>
+  </div>
+
+  <!-- Records Table -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3>📋 SUBSIDY RECORDS — PENDING APPROVAL</h3>
+        <p>Sign pending records to approve · Tampered records cannot be signed</p>
+      </div>
+      <button class="btn btn-primary" style="font-size:13px;padding:8px 16px" onclick="loadRecords()">🔄 Refresh</button>
+    </div>
+    <div class="card-body" style="padding:0">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Beneficiary</th>
+              <th>Aadhaar</th>
+              <th>Bank Account</th>
+              <th>Amount</th>
+              <th>Type</th>
+              <th>Integrity</th>
+              <th>Status</th>
+              <th>Signed By</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="recordsTable">
+            <tr><td colspan="10" style="text-align:center;padding:40px;color:var(--muted)">Loading records...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Verify Modal -->
+<div class="modal-overlay" id="verifyModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>🔍 Cryptographic Verification Report</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="verifyContent"></div>
+  </div>
+</div>
+
+<script>
+  const API   = 'http://localhost:5000/api';
+  const token = localStorage.getItem('token');
+  const role  = localStorage.getItem('role');
+  if (!token || role !== 'officer') location.href = 'index.html';
+
+  document.getElementById('headerName').textContent = localStorage.getItem('name') || 'Officer';
+  document.getElementById('dateStrip').textContent  = new Date().toDateString();
+
+  function logout() { localStorage.clear(); location.href = 'index.html'; }
+
+  async function loadRecords() {
+    document.getElementById('recordsTable').innerHTML =
+      '<tr><td colspan="10" style="text-align:center;padding:40px;color:var(--muted)">Loading...</td></tr>';
+    try {
+      const res     = await fetch(`${API}/records`, { headers: { Authorization: `Bearer ${token}` } });
+      const records = await res.json();
+
+      let total = records.length, approved = 0, pending = 0, tampered = 0;
+      let rows  = '';
+
+      records.forEach((r, i) => {
+        if (r.status === 'approved') approved++; else pending++;
+        if (r.tampered) tampered++;
+
+        const intBadge = r.tampered
+          ? '<span class="badge badge-tampered">❌ Tampered</span>'
+          : '<span class="badge badge-intact">✅ Intact</span>';
+
+        const statusBadge = r.status === 'approved'
+          ? '<span class="badge badge-approved">✅ Approved</span>'
+          : '<span class="badge badge-pending">⏳ Pending</span>';
+
+        const actionBtn = r.tampered
+          ? '<span style="font-size:12px;color:var(--danger)">⛔ Cannot sign</span>'
+          : r.status === 'approved'
+            ? `<button class="btn-sm btn-verify" onclick="verifyRecord('${r._id}')">🔍 Verify</button>`
+            : `<button class="btn-sm btn-sign" onclick="signRecord('${r._id}', this)">✍️ Sign</button>`;
+
+        rows += `<tr>
+          <td style="color:var(--muted);font-size:12px">${i + 1}</td>
+          <td><strong>${r.beneficiaryName}</strong></td>
+          <td class="mono">${r.aadhaar || '••••••••••••'}</td>
+          <td class="mono">${r.bank    || '••••••••••••'}</td>
+          <td><strong>₹${r.subsidyAmount}</strong></td>
+          <td style="font-size:13px">${r.subsidyType}</td>
+          <td>${intBadge}</td>
+          <td>${statusBadge}</td>
+          <td style="font-size:13px;color:var(--muted)">${r.signedBy || '—'}</td>
+          <td>${actionBtn}</td>
+        </tr>`;
+      });
+
+      document.getElementById('recordsTable').innerHTML = rows ||
+        '<tr><td colspan="10" style="text-align:center;padding:40px;color:var(--muted)">No records found.</td></tr>';
+
+      document.getElementById('totalCount').textContent    = total;
+      document.getElementById('approvedCount').textContent = approved;
+      document.getElementById('pendingCount').textContent  = pending;
+      document.getElementById('tamperedCount').textContent = tampered;
+    } catch {
+      document.getElementById('recordsTable').innerHTML =
+        '<tr><td colspan="10" style="text-align:center;padding:40px;color:var(--danger)">❌ Error loading records.</td></tr>';
+    }
+  }
+
+  async function signRecord(id, btn) {
+    btn.textContent = '⏳ Signing...';
+    btn.disabled    = true;
+    try {
+      const res  = await fetch(`${API}/records/${id}/sign`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        btn.textContent = '✍️ Sign';
+        btn.disabled    = false;
+        alert('Error: ' + data.msg);
+        return;
+      }
+      alert('✅ ' + data.msg + '\n\nSignature (first 40 chars):\n' + data.signature);
+      loadRecords();
+    } catch {
+      btn.textContent = '✍️ Sign';
+      btn.disabled    = false;
+      alert('Server error');
+    }
+  }
+
+  async function verifyRecord(id) {
+    document.getElementById('verifyContent').innerHTML = '<p style="text-align:center;padding:20px;color:var(--muted)">Verifying...</p>';
+    document.getElementById('verifyModal').classList.add('open');
+    try {
+      const res = await fetch(`${API}/verify/${id}`);
+      const d   = await res.json();
+      const ok  = d.hashIntegrity.includes('✅');
+
+      document.getElementById('verifyContent').innerHTML = `
+        <div style="background:${ok?'#e6f4ea':'#fdecea'};border-radius:8px;padding:14px 18px;margin-bottom:18px;border:1px solid ${ok?'#a8d5a2':'#f5a9a2'}">
+          <div style="font-size:15px;font-weight:700;color:${ok?'#138808':'#c0392b'}">${ok ? '✅ Record is INTACT' : '❌ TAMPER DETECTED'}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px">${ok ? 'SHA-256 hash verified successfully' : 'Hash mismatch — record has been altered!'}</div>
+        </div>
+        <div class="verify-row"><span class="vkey">Beneficiary</span><span class="vval"><strong>${d.beneficiaryName}</strong></span></div>
+        <div class="verify-row"><span class="vkey">Amount</span><span class="vval"><strong style="color:var(--saffron)">₹${d.subsidyAmount}</strong></span></div>
+        <div class="verify-row"><span class="vkey">Signed By</span><span class="vval">${d.signedBy}</span></div>
+        <div class="verify-row"><span class="vkey">Signed At</span><span class="vval">${d.signedAt ? new Date(d.signedAt).toLocaleString() : '—'}</span></div>
+        <div class="verify-row"><span class="vkey">Hash Check</span><span class="vval">${d.hashIntegrity}</span></div>
+        <div class="verify-row"><span class="vkey">RSA Signature</span><span class="vval">${d.signatureValid}</span></div>
+        <div style="margin-top:16px">
+          <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px">SHA-256 Hash</div>
+          <div class="hash-box">${d.storedHash}</div>
+        </div>
+      `;
+    } catch {
+      document.getElementById('verifyContent').innerHTML = '<p style="color:var(--danger)">Error fetching data.</p>';
+    }
+  }
+
+  function closeModal() { document.getElementById('verifyModal').classList.remove('open'); }
+  document.getElementById('verifyModal').addEventListener('click', function(e) { if (e.target === this) closeModal(); });
+
+  loadRecords();
+</script>
+</body>
+</html>

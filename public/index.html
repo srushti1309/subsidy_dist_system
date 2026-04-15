@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SubsidyShield — Government Subsidy Verification Portal</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<div class="login-page">
+
+  <!-- Top strip -->
+  <div class="login-top-strip">
+    <span>🇮🇳 &nbsp;Government of India — Ministry of Finance &amp; Public Distribution</span>
+    <span>SubsidyShield Portal v1.0 &nbsp;|&nbsp; Secured with SHA-256 &amp; RSA Cryptography</span>
+  </div>
+
+  <!-- Main content -->
+  <div class="login-main">
+
+    <!-- Left hero -->
+    <div class="login-hero">
+      <div class="emblem-big">🏛️</div>
+      <h1>Subsidy<span>Shield</span><br/>Verification Portal</h1>
+      <p>A cryptographically secured government system for subsidy distribution verification. Every record is hashed, encrypted, and digitally signed to prevent fraud and tampering.</p>
+
+      <div class="login-features">
+        <div class="login-feature">
+          <div class="icon">🔐</div>
+          <div class="text">
+            <strong>AES-256 Encryption</strong>
+            All Aadhaar and bank data encrypted before storage
+          </div>
+        </div>
+        <div class="login-feature">
+          <div class="icon">🔗</div>
+          <div class="text">
+            <strong>SHA-256 Integrity Hashing</strong>
+            Every record fingerprinted — tampering detected instantly
+          </div>
+        </div>
+        <div class="login-feature">
+          <div class="icon">✍️</div>
+          <div class="text">
+            <strong>RSA Digital Signatures</strong>
+            Officer approvals are cryptographically signed &amp; verifiable
+          </div>
+        </div>
+        <div class="login-feature">
+          <div class="icon">🛡️</div>
+          <div class="text">
+            <strong>Role-Based Access Control</strong>
+            Admin · Verification Officer · Beneficiary
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right login box -->
+    <div class="login-box-wrap">
+      <div class="login-box">
+      <div class="login-box-head">
+        <h2>🔒 Secure Login</h2>
+        <p>Authorized personnel only — all access is logged</p>
+      </div>
+      <div class="login-box-body">
+    
+
+        <div class="tab-row">
+          <button class="tab-btn active" id="tabLogin" onclick="showTab('login')">Login</button>
+          <button class="tab-btn" id="tabReg" onclick="showTab('register')">Register</button>
+        </div>
+
+        <!-- LOGIN -->
+        <div id="loginForm">
+          <div class="form-group" style="margin-bottom:14px">
+            <label>Email Address</label>
+            <input type="email" id="loginEmail" placeholder="e.g. admin@gov.in"/>
+          </div>
+          <div class="form-group" style="margin-bottom:20px">
+            <label>Password</label>
+            <input type="password" id="loginPass" placeholder="Enter your password" onkeydown="if(event.key==='Enter') login()"/>
+          </div>
+          <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="login()">
+            🔓 &nbsp;Login to Portal
+          </button>
+          <div class="msg" id="loginMsg"></div>
+
+          <div style="margin-top:20px;padding:14px;background:#f4f6f9;border-radius:8px;font-size:12px;color:#5a6a85;line-height:1.8">
+            <strong style="color:#0a2342;display:block;margin-bottom:4px">Demo Credentials</strong>
+            Admin: admin@gov.in / admin123<br/>
+            Officer: officer@gov.in / officer123<br/>
+            Beneficiary: rahul@gov.in / rahul123
+          </div>
+        </div>
+
+        <!-- REGISTER -->
+        <div id="registerForm" style="display:none">
+          <div class="form-group" style="margin-bottom:12px">
+            <label>Full Name</label>
+            <input type="text" id="regName" placeholder="Enter your full name"/>
+          </div>
+          <div class="form-group" style="margin-bottom:12px">
+            <label>Email Address</label>
+            <input type="email" id="regEmail" placeholder="Enter your email"/>
+          </div>
+          <div class="form-group" style="margin-bottom:12px">
+            <label>Password</label>
+            <input type="password" id="regPass" placeholder="Create a password"/>
+          </div>
+          <div class="form-group" style="margin-bottom:20px">
+            <label>Role</label>
+            <select id="regRole">
+              <option value="admin">Admin</option>
+              <option value="officer">Verification Officer</option>
+              <option value="beneficiary">Beneficiary</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="register()">
+            ✅ &nbsp;Create Account
+          </button>
+          <div class="msg" id="regMsg"></div>
+        </div>
+
+      </div>
+      </div><!-- end login-box -->
+    </div><!-- end login-box-wrap -->
+
+  </div><!-- end login-main -->
+
+  <div class="login-footer">
+    © 2024 SubsidyShield — Government Subsidy Verification System &nbsp;|&nbsp;
+    Built with SHA-256 · AES-256 · RSA-2048 · JWT · MongoDB
+  </div>
+</div>
+
+<script>
+  const API = 'http://localhost:5000/api';
+
+  // Redirect if already logged in
+  if (localStorage.getItem('token')) {
+    const role = localStorage.getItem('role');
+    if (role === 'admin') location.href = 'admin.html';
+    else if (role === 'officer') location.href = 'officer.html';
+    else location.href = 'beneficiary.html';
+  }
+
+  function showTab(tab) {
+    document.getElementById('loginForm').style.display    = tab === 'login'    ? 'block' : 'none';
+    document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+    document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+    document.getElementById('tabReg').classList.toggle('active',   tab === 'register');
+  }
+
+  function showMsg(id, text, type) {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.className = `msg show ${type}`;
+    setTimeout(() => el.className = 'msg', 5000);
+  }
+
+  async function login() {
+    const email    = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPass').value;
+    if (!email || !password) return showMsg('loginMsg', 'Please fill all fields', 'error');
+
+    try {
+      const res  = await fetch(`${API}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      if (!res.ok) return showMsg('loginMsg', data.msg, 'error');
+
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('role',  data.role);
+      localStorage.setItem('name',  data.name);
+
+      showMsg('loginMsg', '✅ Login successful! Redirecting...', 'success');
+      setTimeout(() => {
+        if (data.role === 'admin')            location.href = 'admin.html';
+        else if (data.role === 'officer')     location.href = 'officer.html';
+        else                                  location.href = 'beneficiary.html';
+      }, 900);
+    } catch {
+      showMsg('loginMsg', '❌ Server error. Is the server running?', 'error');
+    }
+  }
+
+  async function register() {
+    const name     = document.getElementById('regName').value.trim();
+    const email    = document.getElementById('regEmail').value.trim();
+    const password = document.getElementById('regPass').value;
+    const role     = document.getElementById('regRole').value;
+    if (!name || !email || !password) return showMsg('regMsg', 'Please fill all fields', 'error');
+
+    try {
+      const res  = await fetch(`${API}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password, role })
+      });
+      const data = await res.json();
+      if (!res.ok) return showMsg('regMsg', data.msg, 'error');
+      showMsg('regMsg', '✅ Account created! Please login.', 'success');
+      setTimeout(() => showTab('login'), 1500);
+    } catch {
+      showMsg('regMsg', '❌ Server error. Is the server running?', 'error');
+    }
+  }
+</script>
+</body>
+</html>

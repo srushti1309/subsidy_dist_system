@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard — SubsidyShield</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <style>
+    /* ── TAMPER ALERT POPUP ─────────────────────────── */
+    .tamper-alert-overlay {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+      align-items: center; justify-content: center;
+    }
+    .tamper-alert-overlay.open { display: flex; }
+    .tamper-alert-box {
+      background: #fff; border-radius: 16px; width: 520px; max-width: 95vw;
+      overflow: hidden; box-shadow: 0 32px 80px rgba(192,57,43,0.4);
+      animation: alertPop 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes alertPop {
+      from { opacity:0; transform: scale(0.7); }
+      to   { opacity:1; transform: scale(1); }
+    }
+    .tamper-alert-head {
+      background: linear-gradient(135deg, #c0392b, #922b21);
+      padding: 28px 32px 24px;
+      text-align: center;
+      border-bottom: 4px solid #922b21;
+    }
+    .tamper-alert-icon {
+      font-size: 56px; margin-bottom: 12px;
+      animation: shake 0.5s ease 0.3s;
+    }
+    @keyframes shake {
+      0%,100%{transform:translateX(0)}
+      20%{transform:translateX(-8px)}
+      40%{transform:translateX(8px)}
+      60%{transform:translateX(-6px)}
+      80%{transform:translateX(6px)}
+    }
+    .tamper-alert-head h2 {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 26px; font-weight: 700; color: #fff;
+      letter-spacing: 1px;
+    }
+    .tamper-alert-head p { color: #f5a9a2; font-size: 13px; margin-top: 6px; }
+    .tamper-alert-body { padding: 28px 32px; }
+    .tamper-alert-body p { font-size: 14.5px; color: #333; line-height: 1.7; margin-bottom: 16px; }
+    .tamper-records-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+    .tamper-record-item {
+      background: #fdecea; border: 1px solid #f5a9a2;
+      border-radius: 8px; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .tamper-record-item .name { font-weight: 700; color: #c0392b; font-size: 14px; }
+    .tamper-record-item .amt  { font-size: 13px; color: #666; }
+    .btn-dismiss {
+      width: 100%; padding: 13px; border-radius: 8px;
+      background: #c0392b; color: #fff; border: none;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      font-family: 'Noto Sans', sans-serif; transition: background 0.2s;
+    }
+    .btn-dismiss:hover { background: #922b21; }
+
+    /* ── AUDIT LOG TABLE ────────────────────────────── */
+    .audit-action {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 5px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+    }
+    .audit-LOGIN          { background: #e8f0fe; color: #1a4ed4; }
+    .audit-ADD_RECORD     { background: #fff3e0; color: #e67e22; }
+    .audit-SIGN_RECORD    { background: #e6f4ea; color: #138808; }
+    .audit-TAMPER_SIM     { background: #fdecea; color: #c0392b; }
+    .audit-RESTORE_RECORD { background: #f3e5f5; color: #7b1fa2; }
+    .audit-VIEW_RECORDS   { background: #f0f4fa; color: #5a6a85; }
+    .chain-valid   { color: #138808; font-size: 11px; font-weight: 700; }
+    .chain-invalid { color: #c0392b; font-size: 11px; font-weight: 700; }
+
+    /* ── SIMULATE TAMPER BUTTON ─────────────────────── */
+    .btn-tamper {
+      background: #fdecea; color: #c0392b;
+      border: 1px solid #f5a9a2;
+    }
+    .btn-tamper:hover { background: #f5a9a2; }
+    .btn-restore {
+      background: #f3e5f5; color: #7b1fa2;
+      border: 1px solid #ce93d8;
+    }
+    .btn-restore:hover { background: #ce93d8; }
+
+    /* ── PDF REPORT BUTTON ──────────────────────────── */
+    .btn-pdf {
+      background: #e8f0fe; color: #1a4ed4;
+      border: 1px solid #90caf9;
+    }
+    .btn-pdf:hover { background: #bbdefb; }
+
+    /* ── TABS FOR DASHBOARD SECTIONS ────────────────── */
+    .section-tabs {
+      display: flex; gap: 4px; margin-bottom: 24px;
+      border-bottom: 2px solid var(--border);
+    }
+    .section-tab {
+      padding: 10px 20px; font-size: 13.5px; font-weight: 600;
+      color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent;
+      margin-bottom: -2px; transition: all 0.2s; border-radius: 6px 6px 0 0;
+      font-family: 'Noto Sans', sans-serif; background: none; border-left: none;
+      border-right: none; border-top: none;
+    }
+    .section-tab.active { color: var(--navy); border-bottom-color: var(--saffron); background: #f0f4fa; }
+    .section-tab:hover:not(.active) { color: var(--navy); background: #f8fafd; }
+    .section-panel { display: none; }
+    .section-panel.active { display: block; }
+  </style>
+</head>
+<body>
+
+<!-- ═══ TAMPER ALERT POPUP ════════════════════════════════ -->
+<div class="tamper-alert-overlay" id="tamperAlertOverlay">
+  <div class="tamper-alert-box">
+    <div class="tamper-alert-head">
+      <div class="tamper-alert-icon">🚨</div>
+      <h2>SECURITY ALERT — TAMPER DETECTED</h2>
+      <p>Immediate attention required · SHA-256 hash mismatch found</p>
+    </div>
+    <div class="tamper-alert-body">
+      <p>The following subsidy records have been <strong>tampered with</strong>. Their stored SHA-256 hash no longer matches the recomputed hash, indicating unauthorized data modification.</p>
+      <div class="tamper-records-list" id="tamperAlertList"></div>
+      <button class="btn-dismiss" onclick="dismissAlert()">⚠️ I Acknowledge — Go to Dashboard</button>
+    </div>
+  </div>
+</div>
+
+<!-- Top strip -->
+<div class="gov-strip">
+  <span>🇮🇳 &nbsp;Government of India — SubsidyShield Verification Portal</span>
+  <span id="dateStrip"></span>
+</div>
+
+<!-- Header -->
+<div class="gov-header">
+  <div class="header-left">
+    <div class="header-emblem">🏛️</div>
+    <div class="header-titles">
+      <h1>SubsidyShield — Secure Distribution Portal</h1>
+      <p>Ministry of Finance &amp; Public Distribution · Cryptography &amp; System Security</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-user">
+      <strong id="headerName">Admin</strong>
+      <span class="role-badge role-admin">Administrator</span>
+    </div>
+    <button class="btn-logout" onclick="logout()">⎋ Logout</button>
+  </div>
+</div>
+
+<!-- Nav -->
+<div class="gov-nav">
+  <div class="nav-item active" onclick="showSection('records')">📋 Records</div>
+  <div class="nav-item" onclick="showSection('audit')">📜 Audit Logs</div>
+</div>
+
+<!-- Page -->
+<div class="page-wrap">
+
+  <div class="page-title">
+    <h2>Admin Dashboard</h2>
+    <p>Create subsidy records · Monitor data integrity · View audit trail · Simulate attacks</p>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-number" id="totalCount">—</div>
+      <div class="stat-label">Total Records</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-number" id="pendingCount">—</div>
+      <div class="stat-label">Pending Approval</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-number" id="approvedCount">—</div>
+      <div class="stat-label">Approved &amp; Signed</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-number" id="tamperedCount">—</div>
+      <div class="stat-label">⚠️ Tampered</div>
+    </div>
+  </div>
+
+  <!-- ══ RECORDS SECTION ══════════════════════════════════ -->
+  <div id="section-records" class="section-panel active">
+
+    <!-- Add Record -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>➕ ADD NEW SUBSIDY RECORD</h3>
+          <p>AES-256 encrypted · SHA-256 hash auto-generated</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Beneficiary Full Name</label>
+            <input type="text" id="bName" placeholder="e.g. Rahul Kumar"/>
+          </div>
+          <div class="form-group">
+            <label>Aadhaar Number</label>
+            <input type="text" id="bAadhaar" placeholder="12-digit number" maxlength="12"/>
+          </div>
+          <div class="form-group">
+            <label>Bank Account Number</label>
+            <input type="text" id="bBank" placeholder="Bank account number"/>
+          </div>
+          <div class="form-group">
+            <label>Subsidy Amount (₹)</label>
+            <input type="number" id="bAmount" placeholder="e.g. 500"/>
+          </div>
+          <div class="form-group full">
+            <label>Subsidy Type</label>
+            <select id="bType">
+              <option value="LPG Subsidy">LPG Subsidy</option>
+              <option value="Food Ration (PDS)">Food Ration (PDS)</option>
+              <option value="Agricultural Support">Agricultural Support</option>
+              <option value="PM Kisan Samman Nidhi">PM Kisan Samman Nidhi</option>
+              <option value="Pradhan Mantri Awas Yojana">Pradhan Mantri Awas Yojana</option>
+              <option value="Scholarship Scheme">Scholarship Scheme</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+          <button class="btn btn-saffron" onclick="addRecord()">🔐 Encrypt &amp; Save Record</button>
+          <span style="font-size:12px;color:var(--muted)">Aadhaar &amp; bank encrypted with AES-256 before saving</span>
+        </div>
+        <div class="msg" id="addMsg"></div>
+      </div>
+    </div>
+
+    <!-- Records Table -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>📊 ALL SUBSIDY RECORDS</h3>
+          <p>Hash integrity verified on every load · Click Verify for full report</p>
+        </div>
+        <button class="btn btn-primary" style="font-size:13px;padding:8px 16px" onclick="loadRecords()">🔄 Refresh</button>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Beneficiary</th>
+                <th>Aadhaar</th>
+                <th>Bank</th>
+                <th>Amount</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Integrity</th>
+                <th>SHA-256 (first 16)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTable">
+              <tr><td colspan="10" style="text-align:center;padding:40px;color:var(--muted)">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end section-records -->
+
+  <!-- ══ AUDIT LOG SECTION ════════════════════════════════ -->
+  <div id="section-audit" class="section-panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>📜 CRYPTOGRAPHIC AUDIT TRAIL</h3>
+          <p>Every action is SHA-256 hashed &amp; chained — tamper-evident log</p>
+        </div>
+        <button class="btn btn-primary" style="font-size:13px;padding:8px 16px" onclick="loadAuditLogs()">🔄 Refresh</button>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Timestamp</th>
+                <th>User</th>
+                <th>Role</th>
+                <th>Action</th>
+                <th>Details</th>
+                <th>SHA-256 Hash (first 20)</th>
+                <th>Chain</th>
+              </tr>
+            </thead>
+            <tbody id="auditTable">
+              <tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)">Click Refresh to load audit logs</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div><!-- end section-audit -->
+
+</div>
+
+<!-- ══ VERIFY MODAL ══════════════════════════════════════ -->
+<div class="modal-overlay" id="verifyModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>🔍 Cryptographic Verification Report</h3>
+      <button class="modal-close" onclick="closeModal('verifyModal')">✕</button>
+    </div>
+    <div class="modal-body" id="verifyContent"></div>
+  </div>
+</div>
+
+<script>
+const API   = 'http://localhost:5000/api';
+const token = localStorage.getItem('token');
+const role  = localStorage.getItem('role');
+if (!token || role !== 'admin') location.href = 'index.html';
+
+document.getElementById('headerName').textContent = localStorage.getItem('name') || 'Admin';
+document.getElementById('dateStrip').textContent  = new Date().toDateString();
+
+function logout() {
+  logAction('LOGOUT', 'Admin logged out');
+  setTimeout(() => { localStorage.clear(); location.href = 'index.html'; }, 300);
+}
+
+function showMsg(id, text, type) {
+  const el = document.getElementById(id);
+  el.textContent = text; el.className = `msg show ${type}`;
+  setTimeout(() => el.className = 'msg', 6000);
+}
+
+function showSection(name) {
+  document.querySelectorAll('.section-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(`section-${name}`).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'audit') loadAuditLogs();
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.getElementById('verifyModal').addEventListener('click', function(e) { if(e.target===this) closeModal('verifyModal'); });
+
+// ── Log an action ────────────────────────────────────────
+async function logAction(action, details, recordId = '') {
+  try {
+    await fetch(`${API}/audit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action, details, recordId })
+    });
+  } catch(e) { /* silent */ }
+}
+
+// ── Dismiss tamper alert ─────────────────────────────────
+function dismissAlert() {
+  document.getElementById('tamperAlertOverlay').classList.remove('open');
+}
+
+// ── Load Records ─────────────────────────────────────────
+async function loadRecords() {
+  document.getElementById('recordsTable').innerHTML =
+    '<tr><td colspan="10" style="text-align:center;padding:40px;color:var(--muted)">Loading...</td></tr>';
+  try {
+    const res     = await fetch(`${API}/records`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error('Failed');
+    const records = await res.json();
+
+    let total = records.length, approved = 0, pending = 0, tampered = 0;
+    let rows = '', tamperedRecords = [];
+
+    records.forEach((r, i) => {
+      if (r.status === 'approved') approved++; else pending++;
+      if (r.tampered === true) {
+        tampered++;
+        tamperedRecords.push(r);
+      }
+
+      const statusBadge = r.tampered
+        ? '<span class="badge badge-tampered">⚠️ TAMPERED</span>'
+        : r.status === 'approved'
+          ? '<span class="badge badge-approved">✅ Approved</span>'
+          : '<span class="badge badge-pending">⏳ Pending</span>';
+
+      const intBadge = r.tampered
+        ? '<span class="badge badge-tampered">❌ Mismatch</span>'
+        : '<span class="badge badge-intact">✅ Intact</span>';
+
+      const simBtn = r.tampered
+        ? `<button class="btn-sm btn-restore" onclick="restoreRecord('${r._id}', this)" title="Restore original hash">♻️ Restore</button>`
+        : `<button class="btn-sm btn-tamper"  onclick="simulateTamper('${r._id}', this)" title="Simulate tampering">⚡ Simulate Tamper</button>`;
+
+      rows += `<tr ${r.tampered ? 'style="background:#fff8f8"' : ''}>
+        <td style="color:var(--muted);font-size:12px">${i+1}</td>
+        <td><strong>${r.beneficiaryName}</strong></td>
+        <td class="mono">${r.aadhaar || '••••••••••••'}</td>
+        <td class="mono">${r.bank    || '••••••••••••'}</td>
+        <td><strong>₹${r.subsidyAmount}</strong></td>
+        <td style="font-size:13px">${r.subsidyType}</td>
+        <td>${statusBadge}</td>
+        <td>${intBadge}</td>
+        <td class="mono" style="color:#1a4ed4">${r.hash ? r.hash.substring(0,16)+'...' : '—'}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn-sm btn-verify" onclick="verifyRecord('${r._id}')">🔍 Verify</button>
+          <button class="btn-sm btn-pdf"    onclick="downloadReport('${r._id}')">📄 PDF</button>
+          ${simBtn}
+        </td>
+      </tr>`;
+    });
+
+    document.getElementById('recordsTable').innerHTML = rows ||
+      '<tr><td colspan="10" style="text-align:center;padding:40px;color:var(--muted)">No records found.</td></tr>';
+
+    document.getElementById('totalCount').textContent    = total;
+    document.getElementById('approvedCount').textContent = approved;
+    document.getElementById('pendingCount').textContent  = pending;
+    document.getElementById('tamperedCount').textContent = tampered;
+
+    // Show tamper alert popup if any tampered records found
+    if (tamperedRecords.length > 0) {
+      const list = document.getElementById('tamperAlertList');
+      list.innerHTML = tamperedRecords.map(r => `
+        <div class="tamper-record-item">
+          <div>
+            <div class="name">⚠️ ${r.beneficiaryName}</div>
+            <div class="amt">${r.subsidyType} · ₹${r.subsidyAmount}</div>
+          </div>
+          <span class="badge badge-tampered">Hash Mismatch</span>
+        </div>
+      `).join('');
+      document.getElementById('tamperAlertOverlay').classList.add('open');
+    }
+
+  } catch {
+    document.getElementById('recordsTable').innerHTML =
+      '<tr><td colspan="10" style="text-align:center;padding:40px;color:var(--danger)">❌ Error loading records.</td></tr>';
+  }
+}
+
+// ── Add Record ───────────────────────────────────────────
+async function addRecord() {
+  const body = {
+    beneficiaryName: document.getElementById('bName').value.trim(),
+    aadhaar:         document.getElementById('bAadhaar').value.trim(),
+    bank:            document.getElementById('bBank').value.trim(),
+    subsidyAmount:   document.getElementById('bAmount').value,
+    subsidyType:     document.getElementById('bType').value,
+  };
+  if (!body.beneficiaryName || !body.aadhaar || !body.bank || !body.subsidyAmount)
+    return showMsg('addMsg', '⚠️ Please fill all fields', 'error');
+  if (body.aadhaar.length !== 12 || isNaN(body.aadhaar))
+    return showMsg('addMsg', '⚠️ Aadhaar must be exactly 12 digits', 'error');
+
+  try {
+    const res  = await fetch(`${API}/records`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) return showMsg('addMsg', data.msg, 'error');
+    showMsg('addMsg', `✅ Saved! SHA-256: ${data.hash.substring(0,32)}...`, 'success');
+    await logAction('ADD_RECORD', `Added record for ${body.beneficiaryName} — ₹${body.subsidyAmount} ${body.subsidyType}`, data.id);
+    ['bName','bAadhaar','bBank','bAmount'].forEach(id => document.getElementById(id).value = '');
+    loadRecords();
+  } catch { showMsg('addMsg', '❌ Server error', 'error'); }
+}
+
+// ── Simulate Tamper ──────────────────────────────────────
+async function simulateTamper(id, btn) {
+  if (!confirm('⚡ This will simulate a hacker tampering with this record by corrupting its stored hash.\n\nThis demonstrates how SHA-256 detects unauthorized changes.\n\nContinue?')) return;
+  btn.textContent = '⏳...'; btn.disabled = true;
+  try {
+    const res  = await fetch(`${API}/records/${id}/tamper`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await res.json();
+    if (!res.ok) { alert('Error: ' + data.msg); btn.textContent = '⚡ Simulate Tamper'; btn.disabled = false; return; }
+    await logAction('TAMPER_SIM', `Simulated tampering on record ID: ${id}`);
+    alert('⚡ Tamper simulated!\n\nThe record\'s hash has been corrupted.\nThe system will now detect this as tampered.');
+    loadRecords();
+  } catch { btn.textContent = '⚡ Simulate Tamper'; btn.disabled = false; }
+}
+
+// ── Restore Record ───────────────────────────────────────
+async function restoreRecord(id, btn) {
+  if (!confirm('♻️ This will restore the record by recomputing its correct SHA-256 hash.\n\nContinue?')) return;
+  btn.textContent = '⏳...'; btn.disabled = true;
+  try {
+    const res  = await fetch(`${API}/records/${id}/restore`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await res.json();
+    if (!res.ok) { alert('Error: ' + data.msg); btn.textContent = '♻️ Restore'; btn.disabled = false; return; }
+    await logAction('RESTORE_RECORD', `Restored record ID: ${id}`);
+    alert('✅ Record restored!\n\nSHA-256 hash has been recomputed and corrected.');
+    loadRecords();
+  } catch { btn.textContent = '♻️ Restore'; btn.disabled = false; }
+}
+
+// ── Verify Record ────────────────────────────────────────
+async function verifyRecord(id) {
+  document.getElementById('verifyContent').innerHTML = '<p style="text-align:center;padding:20px;color:var(--muted)">Verifying...</p>';
+  document.getElementById('verifyModal').classList.add('open');
+  try {
+    const res = await fetch(`${API}/verify/${id}`);
+    const d   = await res.json();
+    const ok  = d.hashIntegrity.includes('✅');
+
+    document.getElementById('verifyContent').innerHTML = `
+      <div style="background:${ok?'#e6f4ea':'#fdecea'};border-radius:8px;padding:14px 18px;margin-bottom:18px;border:1px solid ${ok?'#a8d5a2':'#f5a9a2'}">
+        <div style="font-size:15px;font-weight:700;color:${ok?'#138808':'#c0392b'}">${ok ? '✅ Record is INTACT' : '❌ TAMPER DETECTED'}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:3px">${ok ? 'SHA-256 hash matches — data not modified' : 'Hash mismatch — data has been altered!'}</div>
+      </div>
+      <div class="verify-row"><span class="vkey">Beneficiary</span><span class="vval"><strong>${d.beneficiaryName}</strong></span></div>
+      <div class="verify-row"><span class="vkey">Amount</span><span class="vval"><strong style="color:var(--saffron)">₹${d.subsidyAmount}</strong></span></div>
+      <div class="verify-row"><span class="vkey">Type</span><span class="vval">${d.subsidyType}</span></div>
+      <div class="verify-row"><span class="vkey">Status</span><span class="vval"><span class="badge ${d.status==='approved'?'badge-approved':'badge-pending'}">${d.status}</span></span></div>
+      <div class="verify-row"><span class="vkey">Signed By</span><span class="vval">${d.signedBy}</span></div>
+      <div class="verify-row"><span class="vkey">Signed At</span><span class="vval">${d.signedAt ? new Date(d.signedAt).toLocaleString() : '—'}</span></div>
+      <div class="verify-row"><span class="vkey">Hash Integrity</span><span class="vval">${d.hashIntegrity}</span></div>
+      <div class="verify-row"><span class="vkey">RSA Signature</span><span class="vval">${d.signatureValid}</span></div>
+      <div style="margin-top:16px">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px">SHA-256 Hash (stored)</div>
+        <div class="hash-box">${d.storedHash || '—'}</div>
+      </div>
+      ${!ok ? `
+      <div style="margin-top:10px">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px">SHA-256 Hash (recomputed — different!)</div>
+        <div class="hash-box" style="border-color:var(--danger);background:#fff8f8">${d.recomputedHash}</div>
+      </div>` : ''}
+      <div style="margin-top:18px;text-align:center">
+        <button class="btn btn-primary" onclick="downloadReport('${d.recordId}')">📄 Download PDF Report</button>
+      </div>
+    `;
+    await logAction('VERIFY_RECORD', `Verified record for ${d.beneficiaryName}`, d.recordId);
+  } catch {
+    document.getElementById('verifyContent').innerHTML = '<p style="color:var(--danger)">Error fetching data.</p>';
+  }
+}
+
+// ── Download PDF Report ──────────────────────────────────
+async function downloadReport(id) {
+  try {
+    const res = await fetch(`${API}/verify/${id}`);
+    const d   = await res.json();
+    const ok  = d.hashIntegrity.includes('✅');
+    const sig = d.signatureValid.includes('✅');
+
+    const html = `
+      <!DOCTYPE html><html><head>
+      <meta charset="UTF-8"/>
+      <style>
+        body { font-family: Arial, sans-serif; max-width: 700px; margin: 40px auto; color: #1a2540; font-size: 14px; }
+        .header { background: #0a2342; color: white; padding: 24px 28px; border-radius: 8px; margin-bottom: 24px; border-bottom: 4px solid #FF6B00; }
+        .header h1 { font-size: 20px; margin-bottom: 4px; }
+        .header p  { font-size: 12px; opacity: 0.7; }
+        .status-box { padding: 14px 18px; border-radius: 8px; margin-bottom: 20px; font-weight: 700; font-size: 15px; }
+        .ok  { background: #e6f4ea; color: #138808; border: 1px solid #a8d5a2; }
+        .bad { background: #fdecea; color: #c0392b; border: 1px solid #f5a9a2; }
+        .row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #edf0f5; }
+        .key { font-size: 11px; font-weight: 700; color: #5a6a85; text-transform: uppercase; letter-spacing: 0.6px; }
+        .val { font-size: 13px; font-weight: 500; }
+        .hash { background: #f0f4fa; border: 1px solid #d0d7e3; border-radius: 6px; padding: 10px 12px; font-family: monospace; font-size: 11px; word-break: break-all; margin-top: 12px; line-height: 1.6; }
+        .footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #edf0f5; font-size: 11px; color: #5a6a85; text-align: center; }
+      </style>
+      </head><body>
+      <div class="header">
+        <h1>🏛️ SubsidyShield — Cryptographic Verification Report</h1>
+        <p>Government of India · Ministry of Finance &amp; Public Distribution</p>
+        <p>Generated: ${new Date().toLocaleString('en-IN')}</p>
+      </div>
+      <div class="status-box ${ok ? 'ok' : 'bad'}">${ok ? '✅ RECORD INTEGRITY VERIFIED — Data is intact' : '❌ TAMPER DETECTED — Hash mismatch found'}</div>
+      <div class="row"><span class="key">Beneficiary Name</span><span class="val">${d.beneficiaryName}</span></div>
+      <div class="row"><span class="key">Subsidy Amount</span><span class="val">₹${d.subsidyAmount}</span></div>
+      <div class="row"><span class="key">Subsidy Type</span><span class="val">${d.subsidyType}</span></div>
+      <div class="row"><span class="key">Record Status</span><span class="val">${d.status.toUpperCase()}</span></div>
+      <div class="row"><span class="key">Signed By (Officer)</span><span class="val">${d.signedBy}</span></div>
+      <div class="row"><span class="key">Signed At</span><span class="val">${d.signedAt ? new Date(d.signedAt).toLocaleString('en-IN') : 'Not yet signed'}</span></div>
+      <div class="row"><span class="key">Hash Integrity</span><span class="val">${d.hashIntegrity}</span></div>
+      <div class="row"><span class="key">RSA Signature</span><span class="val">${d.signatureValid}</span></div>
+      <div class="row"><span class="key">Record ID</span><span class="val" style="font-family:monospace;font-size:11px">${d.recordId}</span></div>
+      <div style="margin-top:16px">
+        <div class="key" style="margin-bottom:6px">SHA-256 Hash (stored fingerprint)</div>
+        <div class="hash">${d.storedHash}</div>
+      </div>
+      ${!ok ? `<div style="margin-top:10px"><div class="key" style="margin-bottom:6px;color:#c0392b">SHA-256 Hash (recomputed — DIFFERENT!)</div><div class="hash" style="border-color:#c0392b;background:#fff8f8">${d.recomputedHash}</div></div>` : ''}
+      <div class="footer">
+        This report was generated by SubsidyShield Cryptographic Verification System<br/>
+        Secured with SHA-256 · AES-256 · RSA-2048 · JWT Authentication
+      </div>
+      </body></html>
+    `;
+
+    const w = window.open('', '_blank');
+    w.document.write(html);
+    w.document.close();
+    setTimeout(() => w.print(), 500);
+    await logAction('EXPORT_PDF', `Exported PDF report for ${d.beneficiaryName}`, id);
+  } catch { alert('Error generating report'); }
+}
+
+// ── Load Audit Logs ──────────────────────────────────────
+async function loadAuditLogs() {
+  document.getElementById('auditTable').innerHTML =
+    '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)">Loading audit logs...</td></tr>';
+  try {
+    const res  = await fetch(`${API}/audit`, { headers: { Authorization: `Bearer ${token}` } });
+    const logs = await res.json();
+
+    const actionIcons = {
+      LOGIN: '🔑', LOGOUT: '🚪', ADD_RECORD: '➕', SIGN_RECORD: '✍️',
+      TAMPER_SIM: '⚡', RESTORE_RECORD: '♻️', VERIFY_RECORD: '🔍',
+      EXPORT_PDF: '📄', VIEW_RECORDS: '👁️'
+    };
+
+    const rows = logs.map((l, i) => `
+      <tr>
+        <td style="color:var(--muted);font-size:12px">${i+1}</td>
+        <td style="font-size:12px;white-space:nowrap">${new Date(l.timestamp).toLocaleString('en-IN')}</td>
+        <td><strong>${l.userName || '—'}</strong></td>
+        <td><span class="role-badge role-${l.userRole}">${l.userRole || '—'}</span></td>
+        <td><span class="audit-action audit-${l.action}">${actionIcons[l.action] || '📌'} ${l.action}</span></td>
+        <td style="font-size:12.5px;max-width:220px">${l.details || '—'}</td>
+        <td class="mono" style="color:#1a4ed4;font-size:11px">${l.hash ? l.hash.substring(0,20)+'...' : '—'}</td>
+        <td class="${l.chainValid ? 'chain-valid' : 'chain-invalid'}">${l.chainValid ? '✅ Valid' : '❌ Broken'}</td>
+      </tr>
+    `).join('');
+
+    document.getElementById('auditTable').innerHTML = rows ||
+      '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)">No audit logs yet.</td></tr>';
+  } catch {
+    document.getElementById('auditTable').innerHTML =
+      '<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--danger)">❌ Error loading logs.</td></tr>';
+  }
+}
+
+// ── Init ─────────────────────────────────────────────────
+logAction('LOGIN', `Admin logged in — ${new Date().toLocaleString('en-IN')}`);
+loadRecords();
+</script>
+</body>
+</html>
